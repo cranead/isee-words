@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISEE Word Builder</title>
+<meta name="claude:search" content="A vocabulary study app for ISEE test prep with Lower, Middle and Upper Level word lists. Students review flashcards with spaced repetition, take four-choice synonym and sentence completion quizzes, search the word list and track mastery. Like a flashcard deck or vocab drill app.">
+<style>
+:root{color-scheme:light;--bg:#faf7f2;--card:#fff;--ink:#1f2933;--muted:#6b7280;--accent:#2f6f4f;--accent2:#e6f1ea;--bad:#b4443a;--badbg:#fbeceb;--line:#e5e0d8;--gold:#c8962e}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+header{padding-top:18px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:1.65rem;margin:0;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:.92rem;margin-top:2px}
+.levels{display:flex;gap:6px;margin:14px 0 6px;flex-wrap:wrap}
+.levels button,.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font-size:.9rem;cursor:pointer}
+.levels button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 12px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tabs button{border-radius:10px;white-space:nowrap}
+.tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.big{font-family:Georgia,serif;font-size:2.2rem;margin:0;word-break:break-word}
+.pos{color:var(--muted);font-style:italic;font-size:.95rem}
+.def{font-size:1.15rem;margin:14px 0 8px}
+.syn{color:var(--accent);font-weight:600}
+.ex{color:#374151;font-style:italic;margin-top:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-size:1rem;font-weight:600;cursor:pointer;background:var(--accent);color:#fff;flex:1;min-width:130px}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.speak{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:.85rem;margin-left:8px;vertical-align:middle}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-bottom:10px}
+.choices{display:grid;gap:10px;margin-top:16px}
+.choice{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:13px 15px;font-size:1.05rem;cursor:pointer;color:var(--ink)}
+.choice .k{display:inline-block;width:1.6em;color:var(--muted);font-weight:600}
+.choice.right{background:var(--accent2);border-color:var(--accent)}
+.choice.wrong{background:var(--badbg);border-color:var(--bad)}
+.feedback{margin-top:14px;padding:12px 14px;border-radius:12px;background:#f4f1ea}
+.blank{display:inline-block;min-width:80px;border-bottom:2px solid var(--ink)}
+.sentence{font-size:1.2rem;font-family:Georgia,serif}
+.boxes{display:flex;gap:4px;margin-top:4px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dot.f{background:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font-size:1.6rem;font-family:Georgia,serif}
+.stat span{color:var(--muted);font-size:.88rem}
+.bar{height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent)}
+input[type=search],textarea,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;background:var(--card);color:var(--ink);font-family:inherit}
+textarea{min-height:130px}
+.list{margin-top:12px}
+.item{padding:12px 2px;border-bottom:1px solid var(--line)}
+.item .w{font-weight:700;font-size:1.05rem}
+.item .d{color:#374151}
+.muted{color:var(--muted)}
+.small{font-size:.86rem}
+.center{text-align:center}
+.score{font-size:3rem;font-family:Georgia,serif;margin:6px 0}
+.hide{display:none}
+footer{color:var(--muted);font-size:.8rem;padding:30px 0 40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ISEE Word Builder</h1>
+    <div class="sub" id="streak">Learn a few words every day.</div>
+    <div class="levels" id="levels"></div>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <main id="view"></main>
+  <footer>Progress is saved in this browser. Word list, meanings and sentences written for this app; the ISEE does not publish an official list.</footer>
+</div>
+
+<script>
+/* Each entry: word, part of speech, meaning, synonyms (first is used as the quiz answer), example sentence (uses the exact word), level (L, M, U) */
+const WORDS = [
+// Lower Level (grades 5 and 6)
+["abundant","adj","more than enough","plentiful, ample","The garden had an abundant supply of tomatoes this summer.","L"],
+["anxious","adj","worried about what might happen","nervous, uneasy","Maya felt anxious before her piano recital.","L"],
+["brittle","adj","hard but easy to break","fragile, breakable","The old leaves were so brittle that they crumbled in my hand.","L"],
+["cautious","adj","careful to avoid danger or mistakes","careful, wary","The cautious hiker checked the map at every turn.","L"],
+["coax","verb","to gently talk someone into doing something","persuade, urge","Try to coax the shy kitten out from under the bed with a treat.","L"],
+["conceal","verb","to hide or keep out of sight","hide, cover","He tried to conceal the present behind his back.","L"],
+["debris","noun","scattered pieces of something broken","rubble, wreckage","Volunteers picked up debris from the beach after the storm.","L"],
+["dense","adj","packed closely together; thick","thick, compact","The fog was so dense that we could not see the road.","L"],
+["dismal","adj","gloomy and depressing","gloomy, dreary","The dismal weather kept everyone indoors all weekend.","L"],
+["eager","adj","excited and wanting very much to do something","keen, enthusiastic","The eager puppy ran to the door when it heard the leash.","L"],
+["elated","adj","extremely happy","overjoyed, thrilled","Our team was elated after winning the championship.","L"],
+["feeble","adj","very weak","weak, frail","The baby bird gave a feeble chirp from the nest.","L"],
+["fragrant","adj","having a sweet or pleasant smell","aromatic, scented","The kitchen was fragrant with the smell of fresh bread.","L"],
+["frugal","adj","careful not to waste money","thrifty, economical","Being frugal, Leo saved half of his allowance every week.","L"],
+["gloat","verb","to show off about your own success in an unkind way","boast, brag","Good winners do not gloat after a game.","L"],
+["hazard","noun","something that could cause harm","danger, peril","The icy sidewalk was a hazard for anyone walking to school.","L"],
+["hoist","verb","to lift something up, often with ropes","lift, raise","The sailors had to hoist the heavy sail before the wind picked up.","L"],
+["immense","adj","extremely large","huge, enormous","An immense whale swam right under our boat.","L"],
+["inquire","verb","to ask for information","ask, question","Please inquire at the front desk if you lose your ticket.","L"],
+["jovial","adj","cheerful and friendly","jolly, merry","Our jovial bus driver told jokes the whole trip.","L"],
+["lenient","adj","not strict; willing to forgive","merciful, tolerant","The lenient teacher gave us one more day to finish the project.","L"],
+["loathe","verb","to hate very strongly","detest, despise","I loathe the sound of nails scratching a chalkboard.","L"],
+["meager","adj","too small in amount","scanty, sparse","The campers shared a meager meal of crackers and water.","L"],
+["mimic","verb","to copy the way someone acts or talks","imitate, copy","Parrots can mimic the voices of people they hear.","L"],
+["nimble","adj","quick and light in movement","agile, quick","The nimble squirrel leaped from branch to branch.","L"],
+["novice","noun","a person who is new at something","beginner, newcomer","As a novice at chess, Ava was still learning how the knight moves.","L"],
+["obstacle","noun","something that blocks the way","barrier, hurdle","A fallen tree was the biggest obstacle on the trail.","L"],
+["peculiar","adj","strange or unusual","odd, strange","The soup had a peculiar taste that no one could name.","L"],
+["ponder","verb","to think carefully about something","consider, reflect","Take a moment to ponder the question before you answer.","L"],
+["prosper","verb","to succeed or do well","thrive, flourish","Small shops prosper when neighbors shop locally.","L"],
+["reluctant","adj","not wanting to do something","unwilling, hesitant","Sam was reluctant to jump into the cold lake.","L"],
+["rigid","adj","stiff and unable to bend","stiff, inflexible","The rigid cardboard would not fold into a box.","L"],
+["serene","adj","calm and peaceful","calm, tranquil","The lake looked serene at sunrise.","L"],
+["summit","noun","the highest point of a mountain","peak, top","We ate lunch at the summit and looked out over the valley.","L"],
+["tedious","adj","long, slow, and boring","boring, dull","Sorting hundreds of buttons by color was a tedious job.","L"],
+["timid","adj","shy and easily frightened","shy, fearful","The timid deer ran away when we stepped on a twig.","L"],
+["vacant","adj","empty; not being used","empty, unoccupied","The vacant lot next door is becoming a community garden.","L"],
+["vivid","adj","bright, clear, and full of life","bright, colorful","She painted a vivid picture of a sunset over the ocean.","L"],
+["weary","adj","very tired","tired, exhausted","After the long hike, the weary scouts fell asleep early.","L"],
+["yearn","verb","to want something very much","long, crave","On rainy days I yearn for summer at the beach.","L"],
+
+// Middle Level (grades 7 and 8)
+["adversary","noun","a person or group you compete or fight against","opponent, foe","In the final match, Lena faced her toughest adversary.","M"],
+["ambiguous","adj","having more than one possible meaning; unclear","unclear, vague","The ambiguous directions left us unsure which way to turn.","M"],
+["apprehensive","adj","worried that something bad will happen","worried, fearful","Jonah was apprehensive about his first day at a new school.","M"],
+["arduous","adj","needing a lot of effort and hard work","difficult, strenuous","The climb to the top was long and arduous.","M"],
+["benevolent","adj","kind and wanting to help others","kind, generous","A benevolent neighbor paid for the new playground.","M"],
+["candid","adj","honest and direct","frank, honest","Grandma gave a candid opinion of my haircut.","M"],
+["complacent","adj","too pleased with yourself to keep trying hard","smug, self-satisfied","After two easy wins, the team grew complacent and lost.","M"],
+["concise","adj","short and clear, with no extra words","brief, succinct","Write a concise summary of the chapter in three sentences.","M"],
+["deft","adj","quick and skillful with the hands or mind","skillful, adept","With a deft flick of the wrist, the chef flipped the pancake.","M"],
+["dilapidated","adj","falling apart from age or neglect","rundown, decrepit","The dilapidated barn leaned to one side.","M"],
+["diligent","adj","hardworking and steady","industrious, hardworking","A diligent student reviews her notes every night.","M"],
+["dubious","adj","doubtful or not to be trusted","doubtful, questionable","I was dubious about his story of seeing a bear in the mall.","M"],
+["elaborate","adj","detailed and complicated","intricate, detailed","They built an elaborate sandcastle with towers and a moat.","M"],
+["endorse","verb","to publicly support or approve","support, approve","Several coaches endorse the new practice schedule.","M"],
+["exasperate","verb","to annoy someone very much","irritate, infuriate","Constant interruptions exasperate even the most patient teacher.","M"],
+["feasible","adj","possible to do","possible, workable","Is it feasible to finish the model by Friday?","M"],
+["fiasco","noun","a complete and embarrassing failure","disaster, flop","The bake sale was a fiasco when the oven broke.","M"],
+["flourish","verb","to grow or develop very well","thrive, bloom","Tomato plants flourish in warm, sunny weather.","M"],
+["gregarious","adj","enjoying being with other people","sociable, outgoing","My gregarious brother makes friends wherever he goes.","M"],
+["hinder","verb","to slow down or get in the way of","obstruct, impede","Heavy snow may hinder the rescue team.","M"],
+["impartial","adj","fair; not favoring one side","fair, unbiased","A referee must stay impartial during the game.","M"],
+["inevitable","adj","certain to happen","unavoidable, certain","With dark clouds overhead, rain seemed inevitable.","M"],
+["jeopardy","noun","danger of loss or harm","danger, risk","Missing practice put his spot on the team in jeopardy.","M"],
+["lethargic","adj","slow and lacking energy","sluggish, listless","The heat made everyone feel lethargic.","M"],
+["meticulous","adj","extremely careful about small details","precise, thorough","Ana kept meticulous notes on every experiment.","M"],
+["mundane","adj","ordinary and not exciting","ordinary, everyday","Folding laundry is a mundane chore.","M"],
+["novel","adj","new and different from anything before","new, original","She came up with a novel way to recycle old crayons.","M"],
+["obsolete","adj","no longer used; out of date","outdated, outmoded","Typewriters became obsolete when computers arrived.","M"],
+["placid","adj","calm and not easily upset","calm, peaceful","The placid horse stood still while the children brushed it.","M"],
+["prudent","adj","wise and careful about the future","wise, sensible","It is prudent to bring a jacket in case it gets cold.","M"],
+["refute","verb","to prove that something is false","disprove, rebut","The scientist used new data to refute the old theory.","M"],
+["remorse","noun","a deep feeling of regret for doing wrong","regret, guilt","He felt remorse after breaking his sister's model.","M"],
+["resilient","adj","able to recover quickly from difficulty","tough, hardy","Resilient plants grew back quickly after the fire.","M"],
+["scrutinize","verb","to examine very closely","examine, inspect","Judges scrutinize every detail of the science projects.","M"],
+["sparse","adj","thinly scattered; few and far apart","scattered, thin","Trees are sparse in the desert.","M"],
+["tenacious","adj","not giving up easily","persistent, determined","The tenacious goalie blocked shot after shot.","M"],
+["trivial","adj","not important","unimportant, minor","Don't let a trivial mistake ruin your whole day.","M"],
+["undermine","verb","to weaken little by little","weaken, sabotage","Rumors can undermine trust among friends.","M"],
+["vindictive","adj","wanting to get revenge","vengeful, spiteful","The vindictive villain plotted against the hero.","M"],
+["zealous","adj","full of eager energy for a cause","passionate, fervent","Zealous fans painted their faces in team colors.","M"],
+
+// Upper Level (grades 9 to 12)
+["aberration","noun","something that differs from what is normal","anomaly, deviation","One bad test was an aberration in her strong record.","U"],
+["acrimonious","adj","bitter and angry in tone","bitter, rancorous","The acrimonious debate ended with no agreement.","U"],
+["admonish","verb","to warn or scold firmly but gently","reprimand, scold","The coach had to admonish players who arrived late.","U"],
+["alleviate","verb","to make pain or trouble less severe","relieve, ease","Ice can alleviate the swelling of a sprained ankle.","U"],
+["anecdote","noun","a short, interesting story about a real event","story, tale","Dad told an anecdote about his first job at a diner.","U"],
+["assiduous","adj","showing great care and steady effort","diligent, industrious","Assiduous practice made her the best violinist in the orchestra.","U"],
+["audacious","adj","bold and willing to take risks","bold, daring","The audacious climber tried a route no one had finished.","U"],
+["belligerent","adj","eager to fight or argue","aggressive, combative","The belligerent customer shouted at the cashier.","U"],
+["cajole","verb","to persuade with flattery or gentle urging","coax, wheedle","She tried to cajole her parents into a later bedtime.","U"],
+["capricious","adj","changing mood or behavior suddenly","fickle, unpredictable","Spring weather is capricious, sunny one minute and stormy the next.","U"],
+["circumspect","adj","careful to think about all risks before acting","cautious, prudent","Be circumspect about what you post online.","U"],
+["copious","adj","large in amount","abundant, plentiful","He took copious notes during the lecture.","U"],
+["cursory","adj","quick and not thorough","hasty, superficial","A cursory glance at the essay missed several errors.","U"],
+["disparage","verb","to speak about something as if it has little value","belittle, criticize","It is unkind to disparage a classmate's hard work.","U"],
+["ephemeral","adj","lasting a very short time","fleeting, transient","The rainbow was ephemeral, gone in a few minutes.","U"],
+["equivocal","adj","unclear, often on purpose, so it can be read more than one way","ambiguous, evasive","The senator gave an equivocal answer to the reporter.","U"],
+["erudite","adj","having deep knowledge from much study","learned, scholarly","The erudite professor could quote poets in four languages.","U"],
+["exacerbate","verb","to make a problem worse","worsen, aggravate","Scratching will only exacerbate the itch.","U"],
+["facade","noun","a false outward appearance","front, pretense","Behind her calm facade, she was terrified.","U"],
+["fastidious","adj","very concerned with detail, neatness, or cleanliness","fussy, particular","The fastidious cook wiped the counter after every step.","U"],
+["garrulous","adj","talking too much, often about unimportant things","talkative, chatty, long-winded","The garrulous passenger told us his whole life story.","U"],
+["impetuous","adj","acting quickly without thinking","rash, impulsive","In an impetuous moment, he quit the team.","U"],
+["indolent","adj","lazy; avoiding work","lazy, idle","The indolent cat slept in the sun all afternoon.","U"],
+["innocuous","adj","harmless; not likely to offend","harmless, inoffensive","What seemed like an innocuous question started an argument.","U"],
+["laconic","adj","using very few words","terse, curt","His laconic reply was simply, \"Fine.\"","U"],
+["laudatory","adj","expressing praise","praising, complimentary","The review of the play was laudatory.","U"],
+["magnanimous","adj","generous and forgiving, especially toward a rival","generous, gracious","The magnanimous winner thanked her opponent.","U"],
+["obfuscate","verb","to make something unclear on purpose","obscure, confuse","Long words can obfuscate a simple idea.","U"],
+["obstinate","adj","stubbornly refusing to change","stubborn, unyielding","The obstinate mule would not move.","U"],
+["parsimonious","adj","extremely unwilling to spend money","stingy, miserly","The parsimonious owner refused to fix the leaky roof.","U"],
+["placate","verb","to calm someone who is upset or angry","pacify, soothe","The manager offered a refund to placate the customer.","U"],
+["pragmatic","adj","practical and focused on what works","practical, realistic","Taking the bus was the pragmatic choice.","U"],
+["prolific","adj","producing a great deal","productive, fertile","The prolific author wrote three novels in two years.","U"],
+["quandary","noun","a state of not knowing what to do","dilemma, predicament","Invited to two parties on the same night, Noor was in a quandary.","U"],
+["reticent","adj","not willing to share thoughts or feelings","reserved, quiet","The reticent student rarely spoke in class.","U"],
+["sanction","verb","to give official permission","authorize, permit","The school will not sanction the trip without a chaperone.","U"],
+["squander","verb","to waste carelessly","waste, misuse","Don't squander your free period on your phone.","U"],
+["superfluous","adj","more than is needed","unnecessary, excess","Cut the superfluous words from your essay.","U"],
+["tenuous","adj","very weak or slight","flimsy, shaky","The link between the two events was tenuous at best.","U"],
+["venerate","verb","to respect very deeply","revere, honor","Many cultures venerate their elders.","U"],
+["vindicate","verb","to clear someone of blame or suspicion","exonerate, absolve","New evidence will vindicate the accused man.","U"],
+["voracious","adj","wanting or eating great amounts","insatiable, ravenous","She is a voracious reader who finishes a book every few days.","U"],
+["zenith","noun","the highest point","peak, apex","The sun reaches its zenith around noon.","U"],
+["abate","verb","to become less strong or intense","subside, lessen","We waited for the storm to abate before driving home.","U"],
+["abhor","verb","to hate deeply","detest, loathe","Many people abhor cruelty to animals.","U"],
+["abstain","verb","to choose not to do something","refrain, forgo","Some athletes abstain from sweets before a big meet.","U"],
+["accolade","noun","an award or strong praise","honor, tribute","The scientist received every accolade in her field.","U"],
+["acquiesce","verb","to accept or agree without protest","comply, consent","After a long debate, the board chose to acquiesce to the students' request.","U"],
+["acumen","noun","skill at judging situations quickly and well","shrewdness, insight","Her business acumen helped the bakery grow fast.","U"],
+["affable","adj","friendly and easy to talk to","friendly, amiable","The affable tour guide answered every question with a smile.","U"],
+["alacrity","noun","cheerful eagerness","eagerness, readiness","He accepted the invitation with alacrity.","U"],
+["amicable","adj","friendly and without conflict","peaceable, cordial","The two schools reached an amicable agreement about the field.","U"],
+["anachronism","noun","something placed in the wrong time period","incongruity, throwback","A wristwatch on a Roman soldier is an anachronism.","U"],
+["antipathy","noun","a strong dislike","hostility, aversion","The cat has a clear antipathy toward the vacuum cleaner.","U"],
+["apathy","noun","lack of interest or concern","indifference, unconcern","Voter apathy led to a low turnout.","U"],
+["arbitrary","adj","based on chance or whim, not reason","random, unreasoned","The rule seemed arbitrary because no one could explain it.","U"],
+["archaic","adj","very old or no longer in use","antiquated, old-fashioned","The poem uses archaic words like \"thou\" and \"thee.\"","U"],
+["ardent","adj","full of strong feeling or enthusiasm","passionate, fervent","She is an ardent supporter of the local library.","U"],
+["articulate","adj","able to express ideas clearly","eloquent, well-spoken","The articulate speaker held the crowd's attention.","U"],
+["ascetic","adj","avoiding comfort and pleasure","austere, self-denying","The monk lived an ascetic life with few possessions.","U"],
+["astute","adj","quick to notice and understand","shrewd, perceptive","An astute reader noticed the clue in chapter one.","U"],
+["austere","adj","plain and without decoration; strict","severe, plain","The austere room held only a bed and a desk.","U"],
+["benign","adj","gentle and harmless","harmless, kindly","The doctor said the spot on his skin was benign.","U"],
+["bolster","verb","to support or strengthen","strengthen, reinforce","Good grades can bolster your application.","U"],
+["bombastic","adj","using big, showy words with little meaning","pompous, grandiose","The bombastic speech was long but said very little.","U"],
+["brusque","adj","short and rude in manner","abrupt, curt","The clerk gave a brusque answer and turned away.","U"],
+["callous","adj","not caring about others' pain","heartless, insensitive","It was callous to laugh when he fell.","U"],
+["candor","noun","honest and open speech","frankness, honesty","I appreciated her candor about my essay.","U"],
+["censure","verb","to criticize formally","condemn, reprimand","The council voted to censure the mayor.","U"],
+["chronic","adj","lasting a long time or happening again and again","persistent, ongoing","The city has a chronic shortage of parking.","U"],
+["coerce","verb","to force someone to act by using threats","force, compel","You cannot coerce someone into being your friend.","U"],
+["cogent","adj","clear, logical, and convincing","convincing, compelling","She made a cogent argument for a later start time.","U"],
+["commend","verb","to praise","praise, applaud","The principal will commend the volunteers at the assembly.","U"],
+["compliant","adj","willing to follow rules or orders","obedient, submissive","The compliant puppy sat as soon as it was told.","U"],
+["conciliatory","adj","meant to make peace","peacemaking, appeasing","He sent a conciliatory note after the argument.","U"],
+["condone","verb","to accept or allow something wrong","excuse, overlook","The coach will not condone cheating.","U"],
+["conspicuous","adj","easy to notice","noticeable, obvious","Her bright yellow coat was conspicuous in the crowd.","U"],
+["contrite","adj","feeling sorry for doing wrong","remorseful, apologetic","The contrite boy returned the bike and apologized.","U"],
+["convoluted","adj","very complicated and hard to follow","complicated, intricate","The movie's convoluted plot confused everyone.","U"],
+["corroborate","verb","to confirm with evidence","confirm, support","Two witnesses can corroborate her story.","U"],
+["credulous","adj","too ready to believe things","gullible, naive","The credulous fan believed every rumor online.","U"],
+["culpable","adj","deserving blame","guilty, blameworthy","The investigation found the driver culpable for the crash.","U"],
+["dearth","noun","a lack of something","shortage, scarcity","A dearth of rain left the fields dry.","U"],
+["debilitate","verb","to make very weak","weaken, enfeeble","The flu can debilitate even healthy adults.","U"],
+["decorum","noun","proper and polite behavior","propriety, etiquette","Students showed decorum during the ceremony.","U"],
+["deference","noun","polite respect for another person's wishes","respect, regard","Out of deference to her grandmother, she wore a dress.","U"],
+["deleterious","adj","causing harm","harmful, damaging","Smoking has deleterious effects on the lungs.","U"],
+["deride","verb","to mock","ridicule, mock","Bullies often deride what they do not understand.","U"],
+["desolate","adj","empty, bleak, and lonely","barren, bleak","The desolate island had no trees and no people.","U"],
+["destitute","adj","extremely poor","impoverished, needy","The charity helps destitute families find housing.","U"],
+["deter","verb","to discourage someone from acting","discourage, prevent","Bright lights deter raccoons from the trash cans.","U"],
+["didactic","adj","meant to teach a lesson","instructive, educational","The fable is didactic, ending with a clear moral.","U"],
+["diffident","adj","shy and lacking confidence","timid, shy","The diffident boy rarely raised his hand.","U"],
+["digress","verb","to wander from the main topic","stray, wander","Try not to digress when you answer the essay question.","U"],
+["discern","verb","to notice or understand something not obvious","perceive, detect","It was hard to discern the path in the dark.","U"],
+["disdain","noun","a feeling that something is not worth respect","contempt, scorn","She looked at the soggy fries with disdain.","U"],
+["disparity","noun","a large difference","inequality, gap","There is a disparity between the two teams' budgets.","U"],
+["docile","adj","quiet and easy to control","tame, obedient","The docile horse was perfect for beginners.","U"],
+["dogmatic","adj","insisting your opinions are true without question","opinionated, doctrinaire","His dogmatic uncle would not listen to other views.","U"],
+["dormant","adj","inactive for a time, as if asleep","inactive, sleeping","The volcano has been dormant for centuries.","U"],
+["duplicity","noun","dishonest double-dealing","deceit, deception","The spy's duplicity was finally revealed.","U"],
+["eclectic","adj","drawn from many different sources","diverse, varied","Her eclectic playlist mixes jazz, pop, and opera.","U"],
+["elicit","verb","to draw out a response","evoke, provoke","The joke failed to elicit a single laugh.","U"],
+["eloquent","adj","speaking or writing in a clear, moving way","expressive, articulate","The eloquent speech brought tears to many eyes.","U"],
+["elusive","adj","hard to find, catch, or understand","slippery, evasive","The elusive fox was never caught on camera.","U"],
+["embellish","verb","to add details to make something more attractive","decorate, exaggerate","He tends to embellish his fishing stories.","U"],
+["emulate","verb","to try to equal someone you admire","imitate, copy","Young players often emulate their favorite athletes.","U"],
+["enigma","noun","a mystery","mystery, puzzle","How the cat got on the roof is an enigma.","U"],
+["enmity","noun","deep hostility","hostility, animosity","The enmity between the two families lasted for generations.","U"],
+["enumerate","verb","to list one by one","list, itemize","Enumerate the causes of the war in your answer.","U"],
+["epitome","noun","a perfect example","embodiment, model","She is the epitome of good sportsmanship.","U"],
+["eradicate","verb","to destroy completely","eliminate, abolish","Vaccines helped eradicate smallpox.","U"],
+["euphemism","noun","a mild word used in place of a harsh one","polite term, softened term","\"Passed away\" is a euphemism for \"died.\"","U"],
+["exemplary","adj","serving as an excellent example","model, ideal","Her exemplary behavior earned her a leadership award.","U"],
+["expedite","verb","to make something happen faster","hasten, speed up","Paying extra will expedite the delivery.","U"],
+["extol","verb","to praise highly","praise, laud","Critics extol the new museum's design.","U"],
+["extraneous","adj","not relevant or needed","irrelevant, unnecessary","Remove extraneous details from your summary.","U"],
+["fallacy","noun","a mistaken belief or faulty reasoning","misconception, error","It is a fallacy that lightning never strikes twice.","U"],
+["fortitude","noun","courage in pain or hardship","courage, resilience","She faced the long recovery with fortitude.","U"],
+["frivolous","adj","not serious; silly","silly, unimportant","He wasted his allowance on frivolous toys.","U"],
+["futile","adj","having no chance of success","useless, pointless","Arguing with the referee was futile.","U"],
+["gratuitous","adj","done without good reason","unwarranted, uncalled-for","The insult was gratuitous and hurtful.","U"],
+["hackneyed","adj","used so often that it is no longer fresh","trite, stale","\"It was a dark and stormy night\" is a hackneyed opening.","U"],
+["haughty","adj","proud and looking down on others","arrogant, conceited","The haughty knight refused to speak to the servants.","U"],
+["hubris","noun","too much pride or self-confidence","arrogance, overconfidence","His hubris led him to skip practice before the final.","U"],
+["hypothetical","adj","imagined or supposed, not real","theoretical, assumed","Let's consider a hypothetical situation.","U"],
+["iconoclast","noun","a person who attacks accepted beliefs","rebel, nonconformist","The young iconoclast questioned every rule.","U"],
+["idiosyncrasy","noun","an odd personal habit","quirk, peculiarity","Wearing mismatched socks is his idiosyncrasy.","U"],
+["illicit","adj","not allowed by law or rules","illegal, unlawful","Police found illicit goods in the truck.","U"],
+["immutable","adj","unable to change","unchangeable, fixed","Some laws of physics are immutable.","U"],
+["impeccable","adj","without any flaw","flawless, perfect","His manners were impeccable.","U"],
+["implacable","adj","impossible to calm or satisfy","unforgiving, relentless","The implacable enemy refused every offer of peace.","U"],
+["incessant","adj","never stopping","constant, unending","The incessant barking kept us awake.","U"],
+["incisive","adj","sharp and direct in thinking","sharp, penetrating","The judge asked incisive questions.","U"],
+["incongruous","adj","out of place","inappropriate, mismatched","A tuxedo looked incongruous at the beach party.","U"],
+["indifferent","adj","having no interest or concern","unconcerned, uninterested","He seemed indifferent to the final score.","U"],
+["indigenous","adj","native to a place","native, original","Kangaroos are indigenous to Australia.","U"],
+["indignant","adj","angry about something unfair","outraged, resentful","She was indignant when blamed for her brother's mess.","U"],
+["ineffable","adj","too great to be described in words","indescribable, inexpressible","The view from the summit gave us an ineffable joy.","U"],
+["inept","adj","lacking skill","incompetent, clumsy","The inept magician dropped every card.","U"],
+["inexorable","adj","impossible to stop","relentless, unstoppable","The inexorable tide washed away the sandcastle.","U"],
+["insipid","adj","lacking flavor or interest","bland, dull","The cafeteria soup was insipid.","U"],
+["intrepid","adj","fearless","fearless, brave, bold","The intrepid explorer crossed the frozen sea.","U"],
+["intransigent","adj","refusing to compromise","uncompromising, stubborn","Both sides were intransigent, so the talks failed.","U"],
+["inundate","verb","to flood or overwhelm","flood, overwhelm","Fans will inundate the station with calls.","U"],
+["irascible","adj","easily angered","irritable, short-tempered","The irascible neighbor yelled about every ball in his yard.","U"],
+["jubilant","adj","very happy, especially after a success","joyful, overjoyed","The jubilant crowd rushed onto the field.","U"],
+["juxtapose","verb","to place side by side for comparison","contrast, compare","The artist chose to juxtapose old and new photos.","U"],
+["lament","verb","to express sorrow","mourn, grieve","Fans lament the closing of the old stadium.","U"],
+["latent","adj","present but not yet visible or active","hidden, inactive","The coach saw latent talent in the new player.","U"],
+["lucid","adj","clear and easy to understand","clear, coherent","Her lucid explanation made the math easy.","U"],
+["malevolent","adj","wishing harm to others","malicious, evil","The malevolent queen poisoned the apple.","U"],
+["malleable","adj","easily shaped or changed","pliable, flexible","Gold is a malleable metal.","U"],
+["mendacious","adj","not telling the truth","lying, dishonest","The mendacious salesman lied about the car's history.","U"],
+["mercurial","adj","changing mood quickly","volatile, fickle","Her mercurial temper made her hard to predict.","U"],
+["mollify","verb","to calm someone's anger","pacify, appease","A sincere apology may mollify your friend.","U"],
+["morose","adj","gloomy and unhappy","sullen, gloomy","He was morose for days after the loss.","U"],
+["myriad","adj","very many","countless, innumerable","The night sky held myriad stars.","U"],
+["nefarious","adj","wicked or criminal","wicked, evil","The villain's nefarious plan was foiled.","U"],
+["nonchalant","adj","calm and relaxed, seeming not to care","casual, unconcerned","She stayed nonchalant even as the clock ran down.","U"],
+["nuance","noun","a slight difference in meaning or feeling","subtlety, shade","Good actors capture every nuance of a character.","U"],
+["oblivious","adj","not aware of what is happening","unaware, unmindful","He was oblivious to the bee on his hat.","U"],
+["obscure","adj","not well known or hard to understand","unknown, unclear","The quiz asked about an obscure president.","U"],
+["ominous","adj","suggesting something bad will happen","threatening, menacing","Ominous clouds gathered over the field.","U"],
+["onerous","adj","heavy and burdensome","burdensome, difficult","Caring for the farm alone was an onerous task.","U"],
+["opulent","adj","rich and luxurious","lavish, luxurious","The opulent hotel lobby had gold chandeliers.","U"],
+["ostentatious","adj","showy in a way meant to impress","showy, flashy","His ostentatious car was hard to miss.","U"],
+["paradox","noun","a statement that seems to contradict itself but may be true","contradiction, puzzle","It is a paradox that the more you rush, the slower you go.","U"],
+["pariah","noun","a person rejected by others","outcast, exile","After the scandal, he became a pariah in town.","U"],
+["paucity","noun","a small amount","scarcity, lack","A paucity of evidence made the case weak.","U"],
+["penchant","noun","a strong liking","fondness, inclination","She has a penchant for spicy food.","U"],
+["perfunctory","adj","done with little effort or interest","careless, superficial","He gave the dishes a perfunctory rinse.","U"],
+["pernicious","adj","harmful in a hidden or gradual way","harmful, destructive","Gossip can have a pernicious effect on a team.","U"],
+["perplex","verb","to confuse","puzzle, baffle, confuse","The riddle seemed to perplex everyone.","U"],
+["plausible","adj","seeming reasonable or likely","believable, credible","Her excuse was plausible, so the teacher accepted it.","U"],
+["plethora","noun","more than enough of something","excess, abundance","The menu offered a plethora of choices.","U"],
+["precarious","adj","unstable and dangerous","unstable, risky","The climber was in a precarious position on the ledge.","U"],
+["precocious","adj","showing adult abilities very early","advanced, gifted","The precocious child read novels at age five.","U"],
+["prodigal","adj","wastefully extravagant","wasteful, extravagant","The prodigal heir spent his fortune in a year.","U"],
+["profound","adj","very deep or intense","deep, insightful","The book had a profound effect on me.","U"],
+["proliferate","verb","to increase rapidly","multiply, spread","Weeds proliferate in warm weather.","U"],
+["propensity","noun","a natural tendency","tendency, inclination","Puppies have a propensity to chew shoes.","U"],
+["prosaic","adj","ordinary and dull","commonplace, ordinary","His prosaic writing lacked any spark.","U"],
+["provocative","adj","causing strong reactions","provoking, controversial","The provocative headline sparked hundreds of comments.","U"],
+["pugnacious","adj","eager to argue or fight","combative, quarrelsome","The pugnacious debater attacked every point.","U"],
+["quell","verb","to put an end to, often by force","suppress, subdue","Police worked to quell the riot.","U"],
+["querulous","adj","complaining in a whiny way","whiny, peevish","The querulous passenger complained about every bump.","U"],
+["rancor","noun","bitter, long-lasting resentment","bitterness, resentment","She held no rancor toward the friend who moved away.","U"],
+["recalcitrant","adj","stubbornly refusing to obey","defiant, stubborn","The recalcitrant student refused to put away his phone.","U"],
+["rectify","verb","to correct","correct, fix","We need to rectify the error before printing.","U"],
+["redundant","adj","no longer needed; repeating","unnecessary, repetitive","Saying \"free gift\" is redundant.","U"],
+["relegate","verb","to move to a lower position","demote, downgrade","The coach had to relegate him to the bench.","U"],
+["remiss","adj","careless about a duty","negligent, careless","It would be remiss of me not to thank my teachers.","U"],
+["renounce","verb","to give up formally","abandon, relinquish","The prince chose to renounce the throne.","U"],
+["repudiate","verb","to reject as untrue or unjust","reject, disown","The senator was quick to repudiate the false rumor.","U"],
+["resolute","adj","firm and determined","determined, steadfast","She was resolute about finishing the marathon.","U"],
+["reverent","adj","showing deep respect","respectful, devout","The crowd stood in reverent silence.","U"],
+["rhetoric","noun","language meant to persuade","oratory, persuasion","Campaign rhetoric often promises more than it delivers.","U"],
+["sagacious","adj","wise and showing good judgment","wise, shrewd","The sagacious judge settled the dispute fairly.","U"],
+["salient","adj","most noticeable or important","prominent, notable","List the salient points of the article.","U"],
+["sanguine","adj","hopeful and confident","optimistic, hopeful","Despite the rain, she was sanguine about the picnic.","U"],
+["scrupulous","adj","careful to do what is right and exact","conscientious, thorough","The scrupulous accountant checked every receipt.","U"],
+["serendipity","noun","luck in finding good things by accident","chance, fortune","By serendipity, we met our old neighbors in Paris.","U"],
+["skeptical","adj","not easily convinced; doubting","doubtful, questioning","Scientists stay skeptical until they see the evidence.","U"],
+["solace","noun","comfort in sadness","comfort, consolation","Music gave her solace after the loss.","U"],
+["sporadic","adj","happening at irregular times","occasional, irregular","We heard sporadic thunder all afternoon.","U"],
+["spurious","adj","false or fake","false, bogus","The ad made spurious claims about the cream.","U"],
+["stoic","adj","enduring pain without complaint","impassive, uncomplaining","The stoic runner finished despite a twisted ankle.","U"],
+["subjugate","verb","to bring under control by force","conquer, subdue","Empires tried to subjugate their neighbors.","U"],
+["substantiate","verb","to support with evidence","prove, confirm","Can you substantiate that claim with data?","U"],
+["surreptitious","adj","done secretly","secret, stealthy","He took a surreptitious look at his phone during dinner.","U"],
+["tacit","adj","understood without being said","unspoken, implied","They had a tacit agreement not to mention the broken vase.","U"],
+["tangible","adj","able to be touched; real","concrete, physical","The trophy was a tangible reward for months of work.","U"],
+["temperate","adj","mild; not extreme","moderate, mild","San Diego has a temperate climate.","U"],
+["tirade","noun","a long, angry speech","rant, harangue","The coach launched into a tirade after the loss.","U"],
+["torpid","adj","slow and inactive","sluggish, lethargic","The torpid lizard barely moved in the cold.","U"],
+["trepidation","noun","fear about what may happen","apprehension, dread","She opened the envelope with trepidation.","U"],
+["truculent","adj","eager to fight; defiant","aggressive, hostile","The truculent player argued with every call.","U"],
+["ubiquitous","adj","found everywhere","omnipresent, widespread","Smartphones are ubiquitous in schools today.","U"],
+["unprecedented","adj","never done or known before","unparalleled, new","The team had an unprecedented winning streak.","U"],
+["usurp","verb","to take power wrongfully","seize, take over","The general tried to usurp the king's power.","U"],
+["vacillate","verb","to keep changing your mind","waver, hesitate","I vacillate between pizza and tacos every Friday.","U"],
+["vehement","adj","showing strong feeling","forceful, passionate","She made a vehement protest against the new rule.","U"],
+["verbose","adj","using too many words","wordy, long-winded","The verbose report could have been one page.","U"],
+["vex","verb","to annoy or worry","annoy, irritate","Small delays vex travelers.","U"],
+["viable","adj","able to work or succeed","workable, feasible","Solar power is a viable option for the school.","U"],
+["vigilant","adj","watchful for danger","alert, watchful","Lifeguards must stay vigilant at all times.","U"],
+["vilify","verb","to speak of someone as if they are evil","slander, defame, criticize","It is wrong to vilify people you disagree with.","U"],
+["virtuoso","noun","a highly skilled performer","master, expert","The piano virtuoso played without sheet music.","U"],
+["volatile","adj","likely to change suddenly","unstable, explosive","Stock prices can be volatile.","U"],
+["wane","verb","to grow smaller or weaker","decline, dwindle, lessen","Interest in the fad began to wane.","U"],
+["whimsical","adj","playful and fanciful","playful, fanciful","The whimsical mural showed cats flying kites.","U"],
+["wily","adj","clever at tricking others","cunning, crafty","The wily fox escaped the trap again.","U"]
+];
+
+/* ---------- storage (safe) ---------- */
+const KEY = "isee-word-builder-v1";
+let mem = null;
+function load(){
+  try{ const s = localStorage.getItem(KEY); if(s) return JSON.parse(s); }catch(e){}
+  return mem || null;
+}
+function save(){
+  mem = S;
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
+let S = load() || {level:"U", cards:{}, custom:[], quiz:{answered:0, correct:0}, days:[], tab:"study"};
+S.cards = S.cards || {}; S.custom = S.custom || []; S.quiz = S.quiz || {answered:0, correct:0}; S.days = S.days || [];
+
+/* ---------- data helpers ---------- */
+const LEVELS = {L:"Lower", M:"Middle", U:"Upper", A:"All"};
+function allWords(){
+  const base = WORDS.map(w => ({id:w[5]+":"+w[0], word:w[0], pos:w[1], def:w[2], syn:w[3].split(",").map(s=>s.trim()), ex:w[4], level:w[5]}));
+  const mine = S.custom.map(c => ({id:"C:"+c.word, word:c.word, pos:c.pos||"word", def:c.def, syn:c.syn, ex:c.ex||"", level:"C"}));
+  return base.concat(mine);
+}
+function pool(){
+  const all = allWords();
+  if(S.level === "A") return all;
+  return all.filter(w => w.level === S.level || w.level === "C");
+}
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+function addDays(n){ const d = new Date(); d.setDate(d.getDate()+n); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+const GAPS = {1:0, 2:1, 3:3, 4:7, 5:16};
+function card(id){ return S.cards[id]; }
+function grade(id, ok){
+  const c = S.cards[id] || {box:0, due:today()};
+  c.box = ok ? Math.min(5, Math.max(1, c.box) + (c.box === 0 ? 1 : 1)) : 1;
+  if(!ok) c.box = 1;
+  c.due = addDays(GAPS[c.box]);
+  S.cards[id] = c;
+  markDay(); save();
+}
+function markDay(){ const t = today(); if(!S.days.includes(t)){ S.days.push(t); if(S.days.length > 400) S.days.shift(); } }
+function streak(){
+  let n = 0; const d = new Date();
+  if(!S.days.includes(today())) d.setDate(d.getDate()-1);
+  while(true){
+    const k = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    if(S.days.includes(k)){ n++; d.setDate(d.getDate()-1); } else break;
+  }
+  return n;
+}
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+function speak(w){
+  try{ const u = new SpeechSynthesisUtterance(w); u.rate = .85; speechSynthesis.cancel(); speechSynthesis.speak(u); }catch(e){}
+}
+
+/* ---------- shell ---------- */
+const TABS = [["study","Flashcards"],["syn","Synonym quiz"],["sent","Sentence quiz"],["list","Word list"],["progress","Progress"],["add","Add words"]];
+function renderShell(){
+  document.getElementById("levels").innerHTML = Object.entries(LEVELS).map(([k,v]) =>
+    `<button class="${S.level===k?"on":""}" data-l="${k}">${v}</button>`).join("");
+  document.querySelectorAll("#levels button").forEach(b => b.onclick = () => { S.level = b.dataset.l; save(); renderShell(); go(S.tab); });
+  document.getElementById("tabs").innerHTML = TABS.map(([k,v]) => `<button class="${S.tab===k?"on":""}" data-t="${k}">${v}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => go(b.dataset.t));
+  const s = streak();
+  document.getElementById("streak").textContent = s > 0 ? `${s} day streak. Keep it going!` : "Learn a few words every day.";
+}
+function go(t){
+  S.tab = t; save();
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  ({study:Study, syn:()=>Quiz("syn"), sent:()=>Quiz("sent"), list:List, progress:Progress, add:Add})[t]();
+}
+const V = () => document.getElementById("view");
+
+/* ---------- flashcards ---------- */
+const NEW_PER_SESSION = 8;
+let queue = [];
+function buildQueue(){
+  const t = today(); const p = pool();
+  const due = shuffle(p.filter(w => card(w.id) && card(w.id).due <= t)).sort((a,b) => card(a.id).box - card(b.id).box);
+  const fresh = shuffle(p.filter(w => !card(w.id))).slice(0, NEW_PER_SESSION);
+  queue = due.concat(fresh);
+}
+function Study(){
+  buildQueue(); showCard();
+}
+function showCard(){
+  if(queue.length === 0){
+    V().innerHTML = `<div class="card center"><div class="score">&#10003;</div><h2>All caught up!</h2>
+      <p class="muted">No more cards are due right now. Try a quiz, or come back tomorrow for new words.</p>
+      <div class="row"><button class="btn" onclick="go('syn')">Synonym quiz</button><button class="btn alt" onclick="Study()">Check again</button></div></div>`;
+    return;
+  }
+  const w = queue[0]; const c = card(w.id);
+  V().innerHTML = `<div class="meta"><span>${queue.length} card${queue.length>1?"s":""} left</span><span>${c ? "Review" : "New word"}</span></div>
+  <div class="card">
+    <p class="big">${esc(w.word)}<button class="speak" id="sp" aria-label="Say it">&#128264; say</button></p>
+    <div class="pos">${esc(w.pos)}</div>
+    <div id="back" class="hide">
+      <div class="def">${esc(w.def)}</div>
+      <div>Synonyms: <span class="syn">${esc(w.syn.join(", "))}</span></div>
+      ${w.ex ? `<div class="ex">"${esc(w.ex)}"</div>` : ""}
+    </div>
+    <div class="row" id="front-btns"><button class="btn" id="flip">Show meaning</button></div>
+    <div class="row hide" id="back-btns">
+      <button class="btn warn" id="no">Still learning</button>
+      <button class="btn" id="yes">I knew it</button>
+    </div>
+    <p class="small muted" style="margin-top:14px">Say what you think it means out loud before you flip.</p>
+  </div>`;
+  document.getElementById("sp").onclick = () => speak(w.word);
+  document.getElementById("flip").onclick = () => {
+    document.getElementById("back").classList.remove("hide");
+    document.getElementById("front-btns").classList.add("hide");
+    document.getElementById("back-btns").classList.remove("hide");
+  };
+  document.getElementById("yes").onclick = () => { grade(w.id, true); queue.shift(); renderShell(); showCard(); };
+  document.getElementById("no").onclick = () => { grade(w.id, false); queue.shift(); queue.splice(Math.min(3, queue.length), 0, w); renderShell(); showCard(); };
+}
+
+/* ---------- quizzes ---------- */
+const QLEN = 10;
+let Q = null;
+function pickTargets(mode){
+  let p = pool();
+  if(mode === "sent") p = p.filter(w => w.ex && new RegExp("\\b"+w.word+"\\b","i").test(w.ex));
+  // favor words that are new or in low boxes
+  const scored = shuffle(p).map(w => ({w, s:(card(w.id) ? card(w.id).box : 2) + Math.random()*2}));
+  scored.sort((a,b) => a.s - b.s);
+  return scored.slice(0, QLEN).map(x => x.w);
+}
+function distractors(target, mode){
+  const all = allWords().filter(w => w.id !== target.id);
+  const bad = new Set(target.syn.map(s => s.toLowerCase()).concat([target.word.toLowerCase()]));
+  const val = w => mode === "syn" ? w.syn[0] : w.word;
+  const ok = w => !bad.has(val(w).toLowerCase()) && !w.syn.some(s => bad.has(s.toLowerCase()));
+  const tiers = [
+    all.filter(w => w.level === target.level && w.pos === target.pos && ok(w)),
+    all.filter(w => w.pos === target.pos && ok(w)),
+    all.filter(ok)
+  ];
+  const out = [];
+  for(const t of tiers){ for(const w of shuffle(t)){ const v = val(w); if(out.length < 3 && !out.includes(v)) out.push(v); } }
+  return out;
+}
+function Quiz(mode){
+  const targets = pickTargets(mode);
+  if(targets.length < 4){ V().innerHTML = `<div class="card">Not enough words at this level for a quiz yet.</div>`; return; }
+  Q = {mode, items:targets.map(t => {
+    const answer = mode === "syn" ? t.syn[0] : t.word;
+    return {t, answer, choices:shuffle([answer].concat(distractors(t, mode)))};
+  }), i:0, right:0, missed:[]};
+  showQ();
+}
+function showQ(){
+  if(Q.i >= Q.items.length) return quizDone();
+  const it = Q.items[Q.i]; const t = it.t;
+  const prompt = Q.mode === "syn"
+    ? `<p class="muted small">Choose the word closest in meaning.</p><p class="big">${esc(t.word.toUpperCase())}<button class="speak" id="sp">&#128264; say</button></p>`
+    : `<p class="muted small">Choose the word that best completes the sentence.</p><p class="sentence">${esc(t.ex).replace(new RegExp("\\b"+t.word+"\\b","i"), '<span class="blank">&nbsp;</span>')}</p>`;
+  V().innerHTML = `<div class="meta"><span>Question ${Q.i+1} of ${Q.items.length}</span><span>${Q.right} correct</span></div>
+  <div class="card">${prompt}
+    <div class="choices">${it.choices.map((c,k) => `<button class="choice" data-c="${esc(c)}"><span class="k">${"ABCD"[k]}</span>${esc(c)}</button>`).join("")}</div>
+    <div id="fb"></div>
+  </div>`;
+  const sp = document.getElementById("sp"); if(sp) sp.onclick = () => speak(t.word);
+  document.querySelectorAll(".choice").forEach(b => b.onclick = () => answer(b));
+}
+function answer(b){
+  const it = Q.items[Q.i]; const ok = b.dataset.c === it.answer;
+  document.querySelectorAll(".choice").forEach(x => { x.disabled = true; if(x.dataset.c === it.answer) x.classList.add("right"); });
+  if(!ok) b.classList.add("wrong");
+  S.quiz.answered++; if(ok){ S.quiz.correct++; Q.right++; } else { Q.missed.push(it.t); grade(it.t.id, false); }
+  if(ok && !card(it.t.id)) grade(it.t.id, true);
+  markDay(); save();
+  const t = it.t;
+  document.getElementById("fb").innerHTML = `<div class="feedback"><b>${ok ? "Nice!" : "Not quite."}</b> <b>${esc(t.word)}</b> means ${esc(t.def)}.
+    ${Q.mode === "syn" && t.ex ? `<div class="ex">"${esc(t.ex)}"</div>` : ""}</div>
+    <div class="row"><button class="btn" id="next">${Q.i+1 < Q.items.length ? "Next" : "See score"}</button></div>`;
+  document.getElementById("next").onclick = () => { Q.i++; showQ(); };
+}
+function quizDone(){
+  const n = Q.items.length, r = Q.right;
+  const msg = r === n ? "Perfect score!" : r >= n*.8 ? "Great work!" : r >= n*.6 ? "Good progress." : "Keep practicing, you are getting there.";
+  renderShell();
+  V().innerHTML = `<div class="card center"><div class="score">${r} / ${n}</div><h2>${msg}</h2>
+    ${Q.missed.length ? `<p class="muted">Words to review (added to your flashcards):</p><div class="list" style="text-align:left">${Q.missed.map(w => `<div class="item"><span class="w">${esc(w.word)}</span>: <span class="d">${esc(w.def)}</span></div>`).join("")}</div>` : ""}
+    <div class="row"><button class="btn" onclick="Quiz('${Q.mode}')">New quiz</button><button class="btn alt" onclick="go('study')">Flashcards</button></div></div>`;
+}
+
+/* ---------- list ---------- */
+function List(){
+  V().innerHTML = `<input type="search" id="q" placeholder="Search words or meanings"><div class="list" id="items"></div>`;
+  const draw = () => {
+    const q = document.getElementById("q").value.toLowerCase();
+    const p = pool().filter(w => !q || (w.word + " " + w.def + " " + w.syn.join(" ")).toLowerCase().includes(q)).sort((a,b) => a.word.localeCompare(b.word));
+    document.getElementById("items").innerHTML = p.map(w => {
+      const b = card(w.id) ? card(w.id).box : 0;
+      return `<div class="item"><span class="w">${esc(w.word)}</span> <span class="pos">${esc(w.pos)}</span>
+        <button class="speak" data-w="${esc(w.word)}">&#128264;</button>
+        <div class="d">${esc(w.def)}. <span class="syn">${esc(w.syn.join(", "))}</span></div>
+        <div class="boxes" title="Mastery">${[1,2,3,4,5].map(i => `<span class="dot ${i<=b?"f":""}"></span>`).join("")}</div></div>`;
+    }).join("") || `<p class="muted">No matches.</p>`;
+    document.querySelectorAll("#items .speak").forEach(x => x.onclick = () => speak(x.dataset.w));
+  };
+  document.getElementById("q").oninput = draw; draw();
+}
+
+/* ---------- progress ---------- */
+let resetArmed = false;
+function Progress(){
+  const p = pool(); const t = today();
+  let fresh=0, learning=0, review=0, mastered=0, due=0;
+  p.forEach(w => { const c = card(w.id); if(!c) fresh++; else { if(c.box>=5) mastered++; else if(c.box>=3) review++; else learning++; if(c.due<=t) due++; } });
+  const pct = p.length ? Math.round(100*mastered/p.length) : 0;
+  const acc = S.quiz.answered ? Math.round(100*S.quiz.correct/S.quiz.answered) : 0;
+  V().innerHTML = `<div class="card"><b>${LEVELS[S.level]} level mastery</b>
+    <div class="bar"><i style="width:${pct}%"></i></div><div class="small muted">${mastered} of ${p.length} words mastered (${pct}%)</div></div>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><b>${fresh}</b><span>Not started</span></div>
+      <div class="stat"><b>${learning}</b><span>Learning</span></div>
+      <div class="stat"><b>${review}</b><span>Getting strong</span></div>
+      <div class="stat"><b>${mastered}</b><span>Mastered</span></div>
+      <div class="stat"><b>${due}</b><span>Due today</span></div>
+      <div class="stat"><b>${acc}%</b><span>Quiz accuracy (${S.quiz.answered} answered)</span></div>
+    </div>
+    <p class="small muted" style="margin-top:16px">Words you know come back after 1, 3, 7, then 16 days. Words you miss come back the same day.</p>
+    <div class="row"><button class="btn alt" id="reset">Reset all progress</button></div>`;
+  document.getElementById("reset").onclick = e => {
+    if(!resetArmed){ resetArmed = true; e.target.textContent = "Tap again to confirm reset"; e.target.classList.add("warn"); return; }
+    S.cards = {}; S.quiz = {answered:0, correct:0}; S.days = []; resetArmed = false; save(); renderShell(); Progress();
+  };
+}
+
+/* ---------- add words ---------- */
+function Add(){
+  V().innerHTML = `<div class="card"><b>Add your own words</b>
+    <p class="small muted">Found a word in a practice test or a book? Add it here, one per line, like this:<br>
+    <code>word | meaning | synonym, synonym | example sentence</code><br>The sentence is optional. Your words show up at every level.</p>
+    <textarea id="txt" placeholder="obscure | not well known or hard to see | unknown, hidden | The path was obscure in the fog."></textarea>
+    <div class="row"><button class="btn" id="addbtn">Add words</button></div><div id="msg" class="small" style="margin-top:10px"></div></div>
+    <div class="list" id="mine"></div>`;
+  const draw = () => {
+    document.getElementById("mine").innerHTML = S.custom.length ? `<p class="muted small" style="margin-top:16px">Your words</p>` + S.custom.map((c,i) =>
+      `<div class="item"><span class="w">${esc(c.word)}</span>: <span class="d">${esc(c.def)}</span> <button class="speak" data-i="${i}">remove</button></div>`).join("") : "";
+    document.querySelectorAll("#mine .speak").forEach(b => b.onclick = () => { const c = S.custom[b.dataset.i]; delete S.cards["C:"+c.word]; S.custom.splice(b.dataset.i,1); save(); draw(); });
+  };
+  document.getElementById("addbtn").onclick = () => {
+    const lines = document.getElementById("txt").value.split("\n").map(l => l.trim()).filter(Boolean);
+    let n = 0, skipped = 0;
+    lines.forEach(l => {
+      const [word, def, syn, ex] = l.split("|").map(x => (x||"").trim());
+      if(!word || !def || !syn){ skipped++; return; }
+      if(S.custom.some(c => c.word.toLowerCase() === word.toLowerCase())){ skipped++; return; }
+      S.custom.push({word:word.toLowerCase(), def, syn:syn.split(",").map(s => s.trim()).filter(Boolean), ex:ex||""}); n++;
+    });
+    save(); document.getElementById("txt").value = "";
+    document.getElementById("msg").textContent = `Added ${n} word${n===1?"":"s"}.` + (skipped ? ` Skipped ${skipped} (needs word, meaning and at least one synonym, or already added).` : "");
+    draw();
+  };
+  draw();
+}
+
+renderShell(); go(S.tab || "study");
+</script>
+</body>
+</html>
